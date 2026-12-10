@@ -1,12 +1,14 @@
-print('meow')
-def Aditya():
-    print("meowwwwww")
-def Rajput():
-    print('what the hell')
-def maid():
-    print("what u doing")
+from textual.app import App, ComposeResult
+from textual.widgets import Footer, Markdown, Placeholder
 
-a = 2932
-b = 2343
-print(a + b)
+HELP = "Meow, This is my first message on TUI"
 
+
+class NotionTUI(App):
+    def compose(self) -> ComposeResult:
+        yield Markdown(HELP)
+    
+
+if __name__ == "__main__":
+    app = NotionTUI()
+    app.run()

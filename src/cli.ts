@@ -1,9 +1,9 @@
 import readline from "node:readline/promises"
 import { stdin , stdout } from "node:process";
-import { createPage, retrieveDatasource } from "./notion.js";
+import { createPage, retrieveBlock, listCildPages } from "./notion.js";
 import { read } from "node:fs";
 
-const rl = readline.createInterface({input: stdin, output: stdout});
+// const rl = readline.createInterface({input: stdin, output: stdout});
 // const title = (await rl.question("Page title: ")).trim();
 // console.log("Content (end with a line containing only 'EOF': ");
 
@@ -19,20 +19,36 @@ const rl = readline.createInterface({input: stdin, output: stdout});
 //     console.log(`done cretaeed ${url}`);
 
 // }catch(err){
-//     console.error("declined", err instanceof Error ? err.message : err);
-//     process.exit(1);
+//         console.error("declined", err instanceof Error ? err.message : err);
+//         process.exit(1);
 // }
+    
+// const rl = readline.createInterface({input: stdin, output: stdout});
+// const pageId = (await rl.question("Page Id/Block Id: ")).trim();
+
+// rl.close()
+
+// try {
+//     const blockContent = await retrieveBlock(pageId);
+//     console.log(blockContent);
+// } catch (err){
+//     console.log(err);
+// }
+    
 
 
-const pageId =(await rl.question("Page ID: ")).trim();
+    
+const rl = readline.createInterface({input: stdin, output: stdout});
+const pageId = (await rl.question("Page Id/Block Id: ")).trim();
 
 rl.close()
 
 try {
-    const dataSourceResponse = await retrieveDatasource(pageId);
-    console.log(`done retrived datasource of page id: ${pageId}`);
-    console.log(dataSourceResponse);
-} catch (err) {
-    console.error("declined", err instanceof Error ? err.message : err);
-    process.exit(1);
+    const pageList = await listCildPages(pageId);
+    console.log(pageList);
+} catch (err){
+    console.log(err);
 }
+    
+
+

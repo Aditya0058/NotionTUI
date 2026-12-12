@@ -1,8 +1,9 @@
-import  { Client } from "@notionhq/client";
+import  { Client, isFullBlock } from "@notionhq/client";
 import dotenv from "dotenv";
 dotenv.config();
 
 const notion = new Client({auth: process.env.NOTION_API_KEY});
+const workspace = new Client({})
 
 // All Notion Functions
 
@@ -25,13 +26,42 @@ export async function createPage(title: string, markdown: string){
 
 }
 
-// 2. List Pages function 
-export async function retrieveDatasource(pageId: string){
-    if(!pageId.trim()) return new Error("Page id required");
-    
-    const response = await notion.dataSources.retrieve({
-        data_source_id: pageId
-    })
+// 2. Retrive Block Object
+export async function retrieveBlock(block_id: string){
+    if(!block_id.trim()) throw new Error ("Block Id cannot be empty")
 
+    const response = await notion.blocks.retrieve({
+        block_id: `${block_id}`
+    })
+    return response;
 }
 
+// 3. List Child Pages
+export async function listCildPages(parentPageId: string){
+    const pages: { id: string; title:string}[] = [];
+    let cursor:string | undefined = undefined;
+
+    do{
+        const response = await notion.blocks.children.list({
+            block_id: parentPageId, 
+            start_cursor: cursor, 
+            page_size: 100,
+        });
+        
+        for(const block of response.results){
+            if(!isFullBlock(block)) continue;
+
+            if(block.type === "child_page"){
+                pages.push({
+                    id:block.id, 
+                    title: block.child_page.title,
+                });
+            }
+        }
+        cursor = response.has_more ? response.next_cursor ??undefined : undefined;
+
+    
+    } while(cursor);
+
+    return pages;
+}

@@ -1,0 +1,14 @@
+8:15 - 9:00 --> understand and write listChildPages Function
+9:00 - 10:40 --> meow
+
+
+17:02 = 4:53
+
+
+// notion.ts  functions completed
+1) getConfig
+2) createpage
+3) getPageMarkdown
+4) retrieveBlock
+5) retrieveBlockChildren
+6) listBlockChildPages

@@ -2,7 +2,10 @@ import  { Client, isFullBlock } from "@notionhq/client";
 import dotenv from "dotenv";
 dotenv.config();
 
-const notion = new Client({auth: process.env.NOTION_API_KEY});
+const notion = new Client({
+    auth: process.env.NOTION_API_KEY,
+    notionVersion: "2026-12-01"
+});
 const workspace = new Client({})
 
 // All Notion Functions
@@ -29,39 +32,58 @@ export async function createPage(title: string, markdown: string){
 // 2. Retrive Block Object
 export async function retrieveBlock(block_id: string){
     if(!block_id.trim()) throw new Error ("Block Id cannot be empty")
+        
+        const response = await notion.blocks.retrieve({
+            block_id: `${block_id}`
+        })
+        return response;
+    }
+    
+    // console.log( await retrieveBlock("35a65231-5955-8070-a569-c24fa7043f3b"));
 
-    const response = await notion.blocks.retrieve({
-        block_id: `${block_id}`
+
+// // 3. List all Block Children
+
+export async function retrieveBlockChildren(block_id: string){
+    if(!block_id.trim()) throw new Error ("Block Id cannot be empty")
+    
+    const response = await notion.blocks.children.list({
+        block_id: block_id,
+        start_cursor: undefined,
+        page_size: 100
     })
-    return response;
+    return response.results;
 }
 
-// 3. List Child Pages
-export async function listCildPages(parentPageId: string){
-    const pages: { id: string; title:string}[] = [];
-    let cursor:string | undefined = undefined;
+// console.log(await retrieveBlockChildren("35a65231-5955-8070-a569-c24fa7043f3b"))
 
-    do{
-        const response = await notion.blocks.children.list({
-            block_id: parentPageId, 
-            start_cursor: cursor, 
-            page_size: 100,
-        });
-        
-        for(const block of response.results){
-            if(!isFullBlock(block)) continue;
 
-            if(block.type === "child_page"){
-                pages.push({
-                    id:block.id, 
-                    title: block.child_page.title,
-                });
-            }
+// 4. List all child pages from the block
+
+export async function listBlockChildPages(parentPageId: string){
+    interface Pages {
+        page_id: string,
+        page_title: string
+    }
+    const pages: Pages[] = [];
+
+    const response = await notion.blocks.children.list({
+        block_id: parentPageId,
+        start_cursor: undefined,
+        page_size: 100,
+    })
+    const resultArray = response.results;
+    for(const block of resultArray){
+        if(!isFullBlock(block)) continue;
+        if(block.type === "child_page"){
+            pages.push({
+                page_id: block.id,
+                page_title: block.child_page.title
+            }); 
         }
-        cursor = response.has_more ? response.next_cursor ??undefined : undefined;
-
-    
-    } while(cursor);
+    }
 
     return pages;
 }
+
+// console.log(await listBlockChildPages("35a65231-5955-8070-a569-c24fa7043f3b"));

@@ -1,0 +1,29 @@
+{
+  "name": "notion-tui",
+  "version": "1.0.0",
+  "description": "A Notion page creator TUI",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "cli": "tsx src/cli.ts",
+    "start": "tsx src/app.tsx"
+  },
+  "keywords": [],
+  "homepage": "https://github.com/Aditya0058/NotionTUI#readme",
+  "bugs": {
+    "url": "https://github.com/Aditya0058/NotionTUI/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aditya0058/NotionTUI.git"
+  },
+  "dependencies": {
+    "@notionhq/client": "^5.35.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

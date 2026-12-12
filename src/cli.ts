@@ -1,6 +1,6 @@
 import readline from "node:readline/promises"
 import { stdin , stdout } from "node:process";
-import { createPage, retrieveBlock, listCildPages } from "./notion.js";
+import { createPage, retrieveBlock, listChildPages } from "./notion.js";
 import { read } from "node:fs";
 
 // const rl = readline.createInterface({input: stdin, output: stdout});
@@ -44,7 +44,7 @@ const pageId = (await rl.question("Page Id/Block Id: ")).trim();
 rl.close()
 
 try {
-    const pageList = await listCildPages(pageId);
+    const pageList = await listChildPages(pageId);
     console.log(pageList);
 } catch (err){
     console.log(err);

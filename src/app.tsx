@@ -7,40 +7,64 @@ interface PageItem {
     page_title: string;
 }
 
+const RootPageId = "35a65231-5955-8070-a569-c24fa7043f3b";
+
 function App() {
     const [selected, setSelected] = useState(0);
     const [pages, setPages] = useState<PageItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
+    const [currentPageId, setCurrentPageId] = useState<string>(RootPageId);
+    const [history, setHistory] = useState<string[]>([]);
+    
+    useEffect(()=>{
         async function fetchPages() {
+            setLoading(true);
+            setError(null);
             try {
-                const data = await listBlockChildPages("35a65231-5955-8070-a569-c24fa7043f3b");
+                const data = await listBlockChildPages(currentPageId);
                 setPages(data);
+                setSelected(0);
             } catch (err) {
                 setError(err instanceof Error ? err.message : 'Failed to fetch pages');
             } finally {
                 setLoading(false);
             }
         }
-        fetchPages();
-    }, []);
+        fetchPages()
+        
+    }, [currentPageId])
 
     useInput((input, key) => {
+        if(loading) return;
+        // Navigate List
         if (key.downArrow && selected < pages.length - 1) {
             setSelected(selected + 1);
         }
         if (key.upArrow && selected > 0) {
             setSelected(selected - 1);
         }
-        
+
+        // Open selected page
+        if (key.return && pages[selected]){
+            const chosenPage = pages[selected];
+            setHistory((prev)=> [...prev, currentPageId]);
+            setCurrentPageId(pages[selected].page_id);
+        }
+
+        if((key.escape || key.backspace) && history.length > 0) {
+            const previousPageId = history[history.length - 1]
+            setHistory((prev)=> prev.slice(0, -1));
+            setCurrentPageId(previousPageId);
+        }
     });
 
     return (
         <Box flexDirection="column" padding={1}>
             <Text bold>Welcome to your workspace!</Text>
-
+            <Text color="gray">
+                ArrowKeys: Move ,  Enter: Open {history.length > 0 ? ', Esc/Backspace: Back' : ''}
+            </Text>
             {loading && <Text color="yellow">Loading pages...</Text>}
             
             {error && <Text color="red">Error: {error}</Text>}

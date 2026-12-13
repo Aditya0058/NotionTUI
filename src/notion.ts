@@ -1,5 +1,7 @@
 import  { Client, isFullBlock } from "@notionhq/client";
+import type { BlockObjectResponse, PartialBlockObjectResponse } from "@notionhq/client/build/src/api-endpoints";
 import dotenv, { config } from "dotenv";
+
 dotenv.config();
 
 const notion = new Client({
@@ -38,21 +40,56 @@ export async function getConfig(): Promise<Config>{
         parentPageId
     };
    
-}
+} 
 
 
 
 // Rerieves all block under a given page parentgit 
 /**  Retrieve all blocks under a given page parent. */
-export async function getBlock(block_id:string){
+export async function getBlocks(block_id:string){
     const blocks = await notion.blocks.children.list({
         block_id: block_id
     })    
     return blocks;
 }    
 
+// console.log( await getBlocks("35a65231-5955-8070-a569-c24fa7043f3b"));
+type NotionBlock = BlockObjectResponse | PartialBlockObjectResponse;
+/** Extracts text content from any block type */
+export async function getBlockContent(block :NotionBlock){
+    if (!isFullBlock(block)){
+        return "(empty)";
+    } 
+    const blockType = block.type;
+
+    if(blockType === 'divider'){
+        return "───────────";
+    } 
+    const blockData = (block as Record<string, any>)[blockType];
+    const richText = blockData?.rich_text;
+    
+    if (Array.isArray(richText) && richText.length > 0) {
+        return richText[0]?.plain_text ?? "(empty)"; 
+    }
+    return "(empty)";
+}
+// async function callingGetBlockContent(){
+//     const blocks = (await getBlocks("35a65231-5955-8070-a569-c24fa7043f3b")).results;
+//     return await getBlockContent(blocks[0]);
+
+// }
+async function callingGetBlockContent(pageId: string) {
+    const response = await notion.blocks.children.list({ block_id: pageId });
+
+    for (const block of response.results) {
+        const text = getBlockContent(block);
+        console.log(text);
+    }
+}
+// console.log(await callingGetBlockContent("35a65231-5955-8070-a569-c24fa7043f3b"));
+
 // Retrive Block Object
-export async function retrieveBlock(block_id: string){ 
+export async function retrieveBlock(block_id: string){  
     if(!block_id.trim()) throw new Error ("Block Id cannot be empty")
         
         const response = await notion.blocks.retrieve({
@@ -62,7 +99,16 @@ export async function retrieveBlock(block_id: string){
     }
     
     // console.log( await retrieveBlock("35a65231-5955-8070-a569-c24fa7043f3b"));
-
+    
+    
+/** Retreives a page with the specified ID */
+export async function getPage(page_id:string){
+    const pageContent = await notion.pages.retrieve({
+        page_id: page_id 
+    })
+    return pageContent
+}
+// console.log( await getPage("35a65231-5955-8070-a569-c24fa7043f3b"));
 
 
 

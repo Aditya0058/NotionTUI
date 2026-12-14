@@ -38,7 +38,7 @@
 //       last_edited_time: '2026-05-09T18:31:00.000Z',
 //       created_by: [Object],
 //       last_edited_by: [Object],
-//       has_children: false,
+//       has_chil   dren: false,
 //       in_trash: false,
 //       type: 'divider',
 //       divider: {}
@@ -181,3 +181,123 @@
 //   request_id: '12fb2833-7d79-44d0-a5aa-1c777dcc08a6'
 // }
 
+
+
+
+
+//////// //// getPageMarkdown
+// {
+//   object: 'page_markdown',
+//   id: '35a65231-5955-8070-a569-c24fa7043f3b',
+//   markdown: '---\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35a65231595580f4bfcaf7a6f72582a3">\n' +
+//     'Trading Journal\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35a652315955806f9aa4cfdc1dbe61cd">\n' +
+//     'Projects\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35b6523159558029bdb2efa56657156f">\n' +
+//     'Diet Tracker\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<database url="https://app.notion.com/p/3a4652315955804182ecf3d4cd024e08" data-source-url="collection://3a465231-5955-80d3-abf5-000b9cc318e1" inline="false" icon="/icons/checkmark_green.svg">\n' +
+//     'Tasks Tracker\n' +
+//     '</database>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35b65231595580c69d5aebdb188edc81">\n' +
+//     'Finance\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35a652315955807da551ea7221df4f72">\n' +
+//     'Goals\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/35d6523159558087bd6be29ef15380bf">\n' +
+//     'Daily Log\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/362652315955800b929ccfb70496f4ff">\n' +
+//     'Realizations\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/38265231595580f89d41e8c1d2857ee7">\n' +
+//     'ChatGPT\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/3856523159558009b4e5c79a6333ffce">\n' +
+//     'Life Guide\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/38765231595580c4802aefd2b40e164e">\n' +
+//     'Colleges Preference\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/3c165231595580868002ec54d506d5f2">\n' +
+//     'Astrology Database\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<columns>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/3c465231595580d4a04dc79d69af37bd">\n' +
+//     'Playbook\n' +
+//     '</page>\n' +
+//     '\n' +
+//     '<p />\n' +
+//     '</column>\n' +
+//     '<column ratio="50">\n' +
+//     '<page url="https://app.notion.com/p/3c465231595580dbbb2ae2bdb6058791">\n' +
+//     'ok\n' +
+//     '</page>\n' +
+//     '</column>\n' +
+//     '</columns>\n' +
+//     '\n' +
+//     '<page url="https://app.notion.com/p/3cb6523159558022975eea5d52a56c34">\n' +
+//     'The Almanack Of Naval Ravikant\n' +
+//     '</page>\n' +
+//     '\n' +
+//     '<page url="https://app.notion.com/p/400652315955801cb1dff6e52b85eb1b">\n' +
+//     'Candela\n' +
+//     '</page>\n' +
+//     '\n' +
+//     '<p />\n' +
+//     '\n' +
+//     'hi there i am aditya rajput <br />who are u btw?\n' +
+//     '\n' +
+//     '<p />',
+//   truncated: false,
+//   unknown_block_ids: [],
+//   request_id: '5f7c9f40-25a5-49a5-8f72-b6ae43971e98'
+// }

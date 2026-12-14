@@ -4,6 +4,9 @@ import dotenv, { config } from "dotenv";
 
 dotenv.config();
 
+type NotionBlock = BlockObjectResponse | PartialBlockObjectResponse;
+
+
 const notion = new Client({
     auth: process.env.NOTION_API_KEY,
     notionVersion: "2026-12-01"
@@ -23,7 +26,7 @@ export async function getConfig(): Promise<Config>{
     const apiKey = process.env.NOTION_API_KEY;
     const RED = "\x1b[31m";
     const RESET = "\x1b[0m";
-
+ 
     if(!apiKey){
         console.error(`${RED}Error: NOTION_API_KEY environment variable not set${RESET}`);
         process.exit(1);
@@ -42,6 +45,18 @@ export async function getConfig(): Promise<Config>{
    
 } 
 
+/**  returns array of every block's type for particular page or block */
+export async function getEveryBlockType(pageOrBlock_id:string){
+    const blocks = (await getBlocks(pageOrBlock_id)).results;
+    const blockTypesArray:string[] = [];
+    blocks.forEach((elements, index) => {
+        if(!isFullBlock(elements)) return;
+        blockTypesArray.push(elements.type);
+    })
+    return blockTypesArray;
+}
+
+// console.log(await getEveryBlockType("35a65231-5955-8070-a569-c24fa7043f3b"));
 
 
 // Rerieves all block under a given page parentgit 
@@ -54,7 +69,43 @@ export async function getBlocks(block_id:string){
 }    
 
 // console.log( await getBlocks("35a65231-5955-8070-a569-c24fa7043f3b"));
-type NotionBlock = BlockObjectResponse | PartialBlockObjectResponse;
+
+
+/** Parses Paragraph block into proper object */
+
+export async function parseParagraph(block: NotionBlock){
+    if(!isFullBlock(block)){
+        return;
+    }
+    if(block.type !== "paragraph") return;
+    interface parsedBlockInterface {
+        id: string,
+        type: string,
+        // textContent: string
+    }
+    const parsedBlock:parsedBlockInterface = {
+        id: block.id,
+        type: block.type,
+        // textContent: block.paragraph.rich_text
+    }
+    console.log(block.paragraph);
+
+
+
+}
+async function getParaBlock(page_id:string){
+    const paraBlock = (await getBlocks(page_id)).results[10];
+    if(!isFullBlock(paraBlock)){
+        return;
+    }
+    console.log(await parseParagraph(paraBlock));
+
+}
+
+// getParaBlock("35a65231-5955-8070-a569-c24fa7043f3b");
+
+
+
 /** Extracts text content from any block type */
 export async function getBlockContent(block :NotionBlock){
     if (!isFullBlock(block)){
@@ -106,7 +157,7 @@ export async function getPage(page_id:string){
     const pageContent = await notion.pages.retrieve({
         page_id: page_id 
     })
-    return pageContent
+    return pageContent;
 }
 // console.log( await getPage("35a65231-5955-8070-a569-c24fa7043f3b"));
 
@@ -117,8 +168,11 @@ export async function getPageMarkdown(page_id: string){
     const pageContent = await notion.pages.retrieveMarkdown({
         page_id: page_id,
     });     
-    return pageContent
+    return pageContent;
 }    
+
+
+// console.log(await getPageMarkdown("35a65231-5955-8070-a569-c24fa7043f3b"));
 
 // 1. Create Page function
   

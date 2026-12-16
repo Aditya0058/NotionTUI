@@ -1,5 +1,8 @@
 {
   "name": "notion-tui",
+  "bin": {
+    "notiontui": "src/cli.tsx"
+  },
   "version": "1.0.0",
   "description": "A Notion page creator TUI",
   "type": "module",
@@ -21,12 +24,13 @@
     "@notionhq/client": "^5.35.0",
     "dotenv": "^18.0.10",
     "ink": "^8.0.0",
+    "meow": "^14.1.0",
     "react": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }
 }

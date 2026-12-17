@@ -13,6 +13,13 @@ const notion = new Client({
 });
 const workspace = new Client({})
 
+const NOTION_VERSION = "2026-12-01";
+
+const headers = {
+    Authorization: `Bearer ${process.env.NOTION_API_KEY}`,
+    "Content-Type": "application/json",
+    "Notion-Version": NOTION_VERSION,
+}
 // All Notion Functions
 
 
@@ -164,15 +171,52 @@ export async function getPage(page_id:string){
 
 
 // Get page Markdown
-export async function getPageMarkdown(page_id: string){ 
-    const pageContent = await notion.pages.retrieveMarkdown({
-        page_id: page_id,
-    });     
-    return pageContent;
-}    
+// Updated get page Markdown
 
+
+
+/**returns object, id, markdown of entire page */
+export async function getPageMarkdown(pageId:string): Promise<string>{
+    const response = await fetch(`https://api.notion.com/v1/pages/${pageId}/markdown?markdown_version=v2`, {headers},);
+
+    if(!response.ok){
+        throw new Error(`Notion read failed: ${await response.text()}`);
+    }
+
+    const data = await response.json();
+
+    return data.markdown ?? data.results?.mardown ?? "";
+}
 
 // console.log(await getPageMarkdown("35a65231-5955-8070-a569-c24fa7043f3b"));
+
+
+// Update Page Markdown
+/**updates page in notion using notion flavoured markdown */
+export async function updatepageMarkdown(
+    pageId:string, 
+    markdown: string,
+): Promise<void> {
+    const response = await fetch(
+        `https://api.notion.com/v1/pages/${pageId}/markdown`,
+        {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({
+                markdown_version: 'v2',
+                type: "replace_content",
+                replace_content: {
+                    new_str: markdown,
+                },
+            }),
+        },
+    ); 
+
+    if(!response.ok) {
+        throw new Error(`Notion update failed: ${await response.text}`);
+    }
+
+}
 
 // 1. Create Page function
   
@@ -209,8 +253,9 @@ export async function retrieveBlockChildren(block_id: string){
 // console.log(await retrieveBlockChildren("35a65231-5955-8070-a569-c24fa7043f3b"))
 
 
-// 4. List all child pages from the block
 
+// 4. List all child pages from the block
+ 
 export async function listBlockChildPages(parentPageId: string){
     interface Pages {
         page_id: string,
@@ -239,4 +284,81 @@ export async function listBlockChildPages(parentPageId: string){
 
 
 // const temp = await listBlockChildPages("35a65231-5955-8070-a569-c24fa7043f3b");
+// const temp = await listBlockChildPages("94965231-5955-81f2-81cc-0003616b8e3a");
 // console.log(temp);
+
+
+
+// gets recursive pages withing workspace
+
+interface NotionPage {
+    page_id: string;
+    page_title: string;
+    children: NotionPage[];
+}
+
+function getPageTitle(page: any): string {
+    for (const property of Object.values(page.properties) as any[]) {
+        if (property.type === "title") {
+            return property.title
+                .map((item: any) => item.plain_text)
+                .join("");
+        }
+    }
+
+    return "Untitled";
+}
+/** gets every page in wrokspace recursive method */
+export async function getWorkspacePages(): Promise<NotionPage[]> {
+    const allPages: any[] = [];
+    let cursor: string | undefined = undefined;
+
+    // 1. Fetch every accessible page using pagination
+    do {
+        const response = await notion.search({
+            filter: {
+                property: "object",
+                value: "page",
+            },
+            page_size: 100,
+            start_cursor: cursor,
+        });
+
+        allPages.push(...response.results);
+        cursor = response.next_cursor ?? undefined;
+
+    } while (cursor);
+
+    // 2. Create page objects
+    const pageMap = new Map<string, NotionPage>();
+
+    for (const page of allPages) {
+        pageMap.set(page.id, {
+            page_id: page.id,
+            page_title: getPageTitle(page),
+            children: [],
+        });
+    }
+
+    // 3. Build parent-child relationships
+    const roots: NotionPage[] = [];
+
+    for (const page of allPages) {
+        const currentPage = pageMap.get(page.id)!;
+
+        if (page.parent.type === "page_id") {
+            const parent = pageMap.get(page.parent.page_id);
+
+            if (parent) {
+                parent.children.push(currentPage);
+            }
+        } else if (page.parent.type === "workspace") {
+            roots.push(currentPage);
+        }
+    }
+
+    return roots;
+}
+
+const pages = await getWorkspacePages();
+console.dir(pages, { depth: null });

@@ -308,6 +308,8 @@ function getPageTitle(page: any): string {
 
     return "Untitled";
 }
+
+
 /** gets every page in wrokspace recursive method */
 export async function getWorkspacePages(): Promise<NotionPage[]> {
     const allPages: any[] = [];
@@ -360,5 +362,152 @@ export async function getWorkspacePages(): Promise<NotionPage[]> {
     return roots;
 }
 
-const pages = await getWorkspacePages();
-console.dir(pages, { depth: null });
+// const pages = await getWorkspacePages();
+// console.dir(pages, { depth: null });
+
+
+//// retrieving data source 
+// export async function retrieveADataSource(dataSourceId: string){
+//     const response = await notion.dataSources.retrieve({
+//         data_source_id: dataSourceId
+//     })
+//     return response;
+// }
+
+// console.log(await retrieveADataSource("35a652315955806f9aa4cfdc1dbe61cd"));
+
+
+// fetching entire workspace
+
+interface PageNode {
+  id: string;
+  title: string;
+  parentId: string | null;
+  children: PageNode[];
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function fetchWorkspaceTree(notion: Client): Promise<PageNode[]> {
+  // 1. Search API — paginated
+  const pages: PageNode[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const response = await notion.search({
+      filter: { property: "object", value: "page" },
+      page_size: 100,
+      start_cursor: cursor,
+    });
+
+    for (const page of response.results) {
+      if (page.object !== "page") continue;
+      pages.push({
+        id: page.id,
+        title: extractTitle(page),
+        parentId: (page as any).parent?.page_id ?? null,
+        children: [],
+      });
+    }
+
+    cursor = response.has_more ? response.next_cursor ?? undefined : undefined;
+    await sleep(350); // respect ~3 req/sec
+  } while (cursor);
+
+  // 2. Recursive block walk to discover nested pages (columns, toggles…)
+  //    Run with bounded concurrency to stay inside rate limits.
+  const pageMap = new Map(pages.map((p) => [p.id, p]));
+
+  await runWithConcurrency(pages, 3, async (page) => {
+    const children = await getChildPages(notion, page.id, new Set([page.id]));
+    for (const child of children) {
+      if (!pageMap.has(child.id)) {
+        pageMap.set(child.id, child);
+        page.children.push(child);
+      }
+    }
+  });
+
+  // 3. Build tree: attach every node to its parent (if parent is a page we know)
+  const roots: PageNode[] = [];
+  for (const node of pageMap.values()) {
+    if (node.parentId && pageMap.has(node.parentId)) {
+      const parent = pageMap.get(node.parentId)!;
+      if (!parent.children.some((c) => c.id === node.id)) {
+        parent.children.push(node);
+      }
+    } else {
+      roots.push(node);
+    }
+  }
+  return roots;
+}
+
+async function getChildPages(
+  notion: Client,
+  blockId: string,
+  seen: Set<string>
+): Promise<PageNode[]> {
+  if (seen.has(blockId)) return [];      // cycle guard
+  seen.add(blockId);
+
+  const result: PageNode[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const response = await notion.blocks.children.list({
+      block_id: blockId,
+      start_cursor: cursor,
+      page_size: 100,
+    });
+
+    for (const block of response.results) {
+      if (!("type" in block)) continue;
+      if (block.type === "child_page") {
+        result.push({
+          id: block.id,
+          title: (block as any).child_page.title,
+          parentId: blockId,
+          children: [],
+        });
+      }
+      if ("has_children" in block && block.has_children) {
+        result.push(...(await getChildPages(notion, block.id, seen)));
+      }
+    }
+
+    cursor = response.has_more ? response.next_cursor ?? undefined : undefined;
+  } while (cursor);
+
+  return result;
+}
+
+function extractTitle(page: any): string {
+  const props = page.properties ?? {};
+  for (const key of ["title", "Name", "Title"]) {
+    const t = props[key]?.title;
+    if (Array.isArray(t) && t[0]?.plain_text) {
+      return t[0].plain_text;
+    }
+  }
+  return page.id;
+}
+
+// Simple concurrency limiter (use `p-limit` if you prefer a dependency)
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let i = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      await worker(items[idx]);
+      await sleep(350); // throttle to ~3 req/sec per worker
+    }
+  });
+  await Promise.all(runners);
+}
+
+// console.log(await fetchWorkspaceTree(notion));

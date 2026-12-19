@@ -77,6 +77,10 @@ function getPageTitle(page: PageObjectResponse): string {
  * when that child page contains more child pages.
  */
 async function getChildPages(parentId: string): Promise<PageNode[]> {
+  return getChildPagesSeen(parentId, new Set([parentId]));
+}
+
+async function getChildPagesSeen(parentId: string, seen: Set<string>): Promise<PageNode[]> {
   const childPages: PageNode[] = [];
 
   for await (const block of iteratePaginatedAPI(notion.blocks.children.list, {
@@ -92,8 +96,10 @@ async function getChildPages(parentId: string): Promise<PageNode[]> {
         parentId,
       };
 
-      if (block.has_children) {
-        node.pageNode = await getChildPages(block.id);
+      if (block.has_children && !seen.has(block.id)) {
+        const nextSeen = new Set(seen);
+        nextSeen.add(block.id);
+        node.pageNode = await getChildPagesSeen(block.id, nextSeen);
       }
 
       childPages.push(node);
@@ -144,3 +150,30 @@ export async function getPageBlocks(pageId: string): Promise<BlockObjectResponse
   }
   return blocks;
 }
+
+export interface PageMarkdown {
+  id: string;
+  markdown: string;
+  truncated: boolean;
+  unknownBlockIds: string[];
+  warnings: Array<{ code: string; message: string }>;
+}
+
+export async function getPageMarkdown(pageId: string): Promise<PageMarkdown> {
+  try {
+    const r = await notion.pages.retrieveMarkdown({
+      page_id: pageId,
+      markdown_version: "v2",
+    });
+    return {
+      id: r.id,
+      markdown: r.markdown,
+      truncated: r.truncated ?? false,
+      unknownBlockIds: r.unknown_block_ids ?? [],
+      warnings: r.warnings ?? [],
+    };
+  } catch (e) {
+    throw new Error(`fetch markdown for page ${pageId}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+// console.log(await getPageMarkdown("36265231-5955-800b-929c-cfb70496f4ff"));

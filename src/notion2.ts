@@ -1,4 +1,4 @@
-import  { Client, isFullBlock } from "@notionhq/client";
+import  { Client, isFullBlock , isFullPage, type PageObjectResponse} from "@notionhq/client";
 import type { BlockObjectResponse, PartialBlockObjectResponse } from "@notionhq/client/build/src/api-endpoints";
 import dotenv, { config } from "dotenv";
 
@@ -37,8 +37,8 @@ export interface ParentNode {
 
 
 
-async function getTopLevelPages() {
-  const topLevelPages = [];
+async function getTopLevelPages(): Promise<PageObjectResponse[]> {
+  const topLevelPages: PageObjectResponse[] = [];
   let cursor: string | undefined = undefined;
 
   do {
@@ -49,7 +49,7 @@ async function getTopLevelPages() {
     });
 
     for (const result of response.results) {
-      if (result.object === "page" && result.parent.type === "workspace") {
+      if (isFullPage(result) && result.parent.type === "workspace") {
         topLevelPages.push(result);
       }
     }
@@ -59,5 +59,19 @@ async function getTopLevelPages() {
 
   return topLevelPages;
 }
+// const response = await getTopLevelPages();
+// console.log(response[0]);
 
-// console.log(await getTopLevelPages());
+// getting page title
+
+function getPageTitle(page: PageObjectResponse): string {
+  for (const prop of Object.values(page.properties)) {
+    if (prop.type === "title") {
+      return prop.title.map((t) => t.plain_text).join("");
+    }
+  }
+  return "Untitled";
+}
+
+// const response = await getTopLevelPages();
+// console.log(getPageTitle(response[0]));

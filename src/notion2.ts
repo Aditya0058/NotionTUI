@@ -4,6 +4,7 @@ import {
   isFullPage,
   iteratePaginatedAPI,
   type PageObjectResponse,
+  type BlockObjectResponse,
 } from "@notionhq/client";
 import dotenv from "dotenv";
 
@@ -130,4 +131,16 @@ export async function buildWorkspaceTree(): Promise<ParentNode> {
 }
 
 
-console.log((await buildWorkspaceTree()).pageNode[0].pageNode);
+// console.log((await buildWorkspaceTree()).pageNode[0].pageNode);
+
+
+export async function getPageBlocks(pageId: string): Promise<BlockObjectResponse[]> {
+  const blocks: BlockObjectResponse[] = [];
+  for await (const block of iteratePaginatedAPI(notion.blocks.children.list, {
+    block_id: pageId,
+    page_size: 100,
+  })) {
+    if (isFullBlock(block)) blocks.push(block);
+  }
+  return blocks;
+}

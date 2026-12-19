@@ -1,27 +1,19 @@
-import  { Client, isFullBlock , isFullPage, type PageObjectResponse} from "@notionhq/client";
-import type { BlockObjectResponse, PartialBlockObjectResponse } from "@notionhq/client/build/src/api-endpoints";
-import dotenv, { config } from "dotenv";
+import {
+  Client,
+  isFullBlock,
+  isFullPage,
+  iteratePaginatedAPI,
+  type PageObjectResponse,
+} from "@notionhq/client";
+import dotenv from "dotenv";
 
 dotenv.config();
 
-type NotionBlock = BlockObjectResponse | PartialBlockObjectResponse;
-
-
 const notion = new Client({
-    auth: process.env.NOTION_API_KEY,
-    notionVersion: "2026-12-01"
+  auth: process.env.NOTION_API_KEY,
+  notionVersion: "2026-12-01",
 });
-const workspace = new Client({})
 
-const NOTION_VERSION = "2026-12-01";
-
-const headers = {
-    Authorization: `Bearer ${process.env.NOTION_API_KEY}`,
-    "Content-Type": "application/json",
-    "Notion-Version": NOTION_VERSION,
-}
-
-// imp notion functions below
 
 export interface PageNode {
   title: string;
@@ -36,16 +28,24 @@ export interface ParentNode {
 }
 
 
+async function getWorkspaceTitle(): Promise<string> {
+  const me = await notion.users.me({});
+  if (me.type === "bot") {
+    return me.bot.workspace_name ?? "Workspace";
+  }
+  return "Workspace";
+}
+
 
 async function getTopLevelPages(): Promise<PageObjectResponse[]> {
   const topLevelPages: PageObjectResponse[] = [];
-  let cursor: string | undefined = undefined;
+  let cursor: string | undefined;
 
   do {
     const response = await notion.search({
       filter: { property: "object", value: "page" },
       start_cursor: cursor,
-      page_size: 100, 
+      page_size: 100,
     });
 
     for (const result of response.results) {
@@ -59,19 +59,75 @@ async function getTopLevelPages(): Promise<PageObjectResponse[]> {
 
   return topLevelPages;
 }
-// const response = await getTopLevelPages();
-// console.log(response[0]);
-
-// getting page title
 
 function getPageTitle(page: PageObjectResponse): string {
   for (const prop of Object.values(page.properties)) {
     if (prop.type === "title") {
-      return prop.title.map((t) => t.plain_text).join("");
+      return prop.title.map((t) => t.plain_text).join("") || "Untitled";
     }
   }
   return "Untitled";
 }
 
-// const response = await getTopLevelPages();
-// console.log(getPageTitle(response[0]));
+
+/**
+ * Fetches all direct child pages under `parentId`.
+ * Each returned PageNode has its own nested `pageNode` recursively
+ * when that child page contains more child pages.
+ */
+async function getChildPages(parentId: string): Promise<PageNode[]> {
+  const childPages: PageNode[] = [];
+
+  for await (const block of iteratePaginatedAPI(notion.blocks.children.list, {
+    block_id: parentId,
+    page_size: 100,
+  })) {
+    if (!isFullBlock(block)) continue;
+
+    if (block.type === "child_page") {
+      const node: PageNode = {
+        id: block.id,
+        title: block.child_page.title,
+        parentId,
+      };
+
+      if (block.has_children) {
+        node.pageNode = await getChildPages(block.id);
+      }
+
+      childPages.push(node);
+    }
+  }
+
+  return childPages;
+}
+
+
+export async function buildWorkspaceTree(): Promise<ParentNode> {
+  const [workspaceTitle, topLevelPages] = await Promise.all([
+    getWorkspaceTitle(),
+    getTopLevelPages(),
+  ]);
+
+  const pageNode: PageNode[] = await Promise.all(
+    topLevelPages.map(async (page) => {
+      const node: PageNode = {
+        id: page.id,
+        title: getPageTitle(page),
+        parentId: "workspace",
+      };
+
+      const children = await getChildPages(page.id);
+      if (children.length > 0) {
+        node.pageNode = children;
+      }
+
+      return node;
+    })
+  );
+
+  return { workspaceTitle, pageNode };
+}
+
+
+console.log((await buildWorkspaceTree()).pageNode[0].pageNode);

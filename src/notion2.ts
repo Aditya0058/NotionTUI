@@ -12,7 +12,7 @@ dotenv.config();
 
 const notion = new Client({
   auth: process.env.NOTION_API_KEY,
-  notionVersion: "2026-12-01",
+  notionVersion: "2026-03-11",
 });
 
 
@@ -20,12 +20,25 @@ export interface PageNode {
   title: string;
   id: string;
   parentId: string;
+  kind: "page" | "database";
   pageNode?: PageNode[];
 }
 
 export interface ParentNode {
   workspaceTitle: string;
   pageNode: PageNode[];
+}
+
+export interface DataSourceInfo {
+  id: string;
+  title: string;
+  propertyNames: string[];
+}
+
+export interface DataSourcePage {
+  pages: PageObjectResponse[];
+  nextCursor: string | null;
+  hasMore: boolean;
 }
 
 
@@ -61,6 +74,40 @@ async function getTopLevelPages(): Promise<PageObjectResponse[]> {
   return topLevelPages;
 }
 
+async function getTopLevelDatabases(): Promise<PageNode[]> {
+  const databaseIds = new Set<string>();
+  let cursor: string | undefined;
+
+  do {
+    const response = await notion.search({
+      filter: { property: "object", value: "data_source" },
+      start_cursor: cursor,
+      page_size: 100,
+    });
+
+    for (const result of response.results) {
+      if ("database_parent" in result && "database_id" in result.database_parent) {
+        databaseIds.add(result.database_parent.database_id);
+      }
+    }
+
+    cursor = response.next_cursor ?? undefined;
+  } while (cursor);
+
+  const databases = await Promise.all(
+    [...databaseIds].map((id) => notion.databases.retrieve({ database_id: id })),
+  );
+  return databases.flatMap((database) => {
+    if (!("title" in database) || database.parent.type !== "workspace") return [];
+    return [{
+      id: database.id,
+      title: database.title.map((part) => part.plain_text).join("") || "Untitled database",
+      parentId: "workspace",
+      kind: "database" as const,
+    }];
+  });
+}
+
 function getPageTitle(page: PageObjectResponse): string {
   for (const prop of Object.values(page.properties)) {
     if (prop.type === "title") {
@@ -94,6 +141,7 @@ async function getChildPagesSeen(parentId: string, seen: Set<string>): Promise<P
         id: block.id,
         title: block.child_page.title,
         parentId,
+        kind: "page",
       };
 
       if (block.has_children && !seen.has(block.id)) {
@@ -103,6 +151,13 @@ async function getChildPagesSeen(parentId: string, seen: Set<string>): Promise<P
       }
 
       childPages.push(node);
+    } else if (block.type === "child_database") {
+      childPages.push({
+        id: block.id,
+        title: block.child_database.title || "Untitled database",
+        parentId,
+        kind: "database",
+      });
     }
   }
 
@@ -111,9 +166,10 @@ async function getChildPagesSeen(parentId: string, seen: Set<string>): Promise<P
 
 
 export async function buildWorkspaceTree(): Promise<ParentNode> {
-  const [workspaceTitle, topLevelPages] = await Promise.all([
+  const [workspaceTitle, topLevelPages, topLevelDatabases] = await Promise.all([
     getWorkspaceTitle(),
     getTopLevelPages(),
+    getTopLevelDatabases(),
   ]);
 
   const pageNode: PageNode[] = await Promise.all(
@@ -122,6 +178,7 @@ export async function buildWorkspaceTree(): Promise<ParentNode> {
         id: page.id,
         title: getPageTitle(page),
         parentId: "workspace",
+        kind: "page",
       };
 
       const children = await getChildPages(page.id);
@@ -133,7 +190,7 @@ export async function buildWorkspaceTree(): Promise<ParentNode> {
     })
   );
 
-  return { workspaceTitle, pageNode };
+  return { workspaceTitle, pageNode: [...pageNode, ...topLevelDatabases] };
 }
 
 
@@ -177,3 +234,44 @@ export async function getPageMarkdown(pageId: string): Promise<PageMarkdown> {
   }
 }
 // console.log(await getPageMarkdown("36265231-5955-800b-929c-cfb70496f4ff"));
+
+export async function getDataSourceInfo(dataSourceId: string): Promise<DataSourceInfo> {
+  const source = await notion.dataSources.retrieve({ data_source_id: dataSourceId });
+  if (!("title" in source)) {
+    throw new Error(`Notion returned incomplete data source metadata for ${dataSourceId}`);
+  }
+
+  return {
+    id: source.id,
+    title: source.title.map((part) => part.plain_text).join("") || "Untitled data source",
+    propertyNames: Object.keys(source.properties),
+  };
+}
+
+export async function getDatabaseDataSources(databaseId: string): Promise<DataSourceInfo[]> {
+  const database = await notion.databases.retrieve({ database_id: databaseId });
+  if (!("data_sources" in database)) {
+    throw new Error(`Notion returned incomplete database metadata for ${databaseId}`);
+  }
+
+  return Promise.all(
+    database.data_sources.map((source) => getDataSourceInfo(source.id)),
+  );
+}
+
+export async function getDataSourcePage(
+  dataSourceId: string,
+  startCursor?: string,
+): Promise<DataSourcePage> {
+  const response = await notion.dataSources.query({
+    data_source_id: dataSourceId,
+    page_size: 25,
+    ...(startCursor ? { start_cursor: startCursor } : {}),
+  });
+
+  return {
+    pages: response.results.filter(isFullPage),
+    nextCursor: response.next_cursor,
+    hasMore: response.has_more,
+  };
+}

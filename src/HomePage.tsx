@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput, useApp, useWindowSize } from 'ink';
 
+
+
 interface MenuItem {
   label: string;
   hint: string;
@@ -11,7 +13,7 @@ const MENU: MenuItem[] = [
   { icon: '🔍', label: 'Search pages & databases', hint: '⌘K' },
   { icon: '📄', label: 'New page',                 hint: 'n'  },
   { icon: '🗂 ', label: 'Recent pages',             hint: 'r'  },
-  { icon: '🗃 ', label: 'Databases',                hint: 'd'  },
+  { icon: '🗃 ', label:  'Databases',                hint: 'd'  },
   { icon: '⚙ ', label: 'Settings',                  hint: ','  },
   { icon: '🚪', label: 'Quit',                      hint: 'q'  },
 ];
@@ -38,7 +40,7 @@ export default function HomePage() {
     }
     if (input === 'q') exit();
   });
-  
+
   // If terminal is very small, show a warning instead of breaking the layout
   if (rows < 18 || columns < 60) {
     return (

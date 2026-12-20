@@ -1,59 +1,63 @@
-import { render, Text, Box, useInput } from 'ink';
+import { Box, Text, useApp, useInput, useWindowSize } from "ink";
 import React, { useState, useEffect } from 'react';
-import { getPageMarkdown } from './notion';
+import { buildWorkspaceTree, type ParentNode } from "./notion2.js";
+import { Sidebar } from "./sidebar.js";
+import { PageView } from "./page-view.js";
+import type { PageNode } from "./notion2.js";
 
-interface PageItem {
-    page_id: string;
-    page_title: string;
-}
+export function App() {
+    const { exit } = useApp();
+    const { rows } = useWindowSize();
 
-const RootPageId = "35a65231-5955-8070-a569-c24fa7043f3b";
-
-function App() {
-    const [selected, setSelected] = useState(0);
-    const [loading, setLoading] = useState(true);
+    const [tree, setTree] = useState<ParentNode | null>(null);
+    const [openNode, setOpenNode] = useState<PageNode | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [content, setContent] = useState<string>("");
-    useEffect(()=>{
-        async function fetchPages() {
-            setLoading(true);
-            setError(null);
-            try {
-                const data = (await getPageMarkdown(RootPageId)).markdown;
-                setContent(data);
-                console.log(content);
-                
-            } catch (err) {
-                setError(err instanceof Error ? err.message : 'Failed to fetch pages');
-            } finally {
-                setLoading(false);
-            }
-        }
-        fetchPages();
 
+    useInput((input) => {
+        if (input === "q") exit();
+    });
+
+    useEffect(() => {
+        buildWorkspaceTree()
+            .then(setTree)
+            .catch((e) => {
+                setError(e instanceof Error ? e.message : String(e));
+            });
     }, []);
-    
-        
+
+    if (error) {
+        return (
+            <Box flexDirection="column" padding={1}>
+                <Text color="red">Failed to load workspace: {error}</Text>
+                <Text dimColor>Check NOTION_API_KEY and your integration's page access.</Text>
+            </Box>
+        );
+    }
+
+    if (!tree) {
+        return (
+            <Box padding={1}>
+                <Text>Loading workspace…</Text>
+            </Box>
+        );
+    }
 
     return (
-        <Box flexDirection="column" padding={1}>
-            <Text bold>Welcome to your workspace!</Text>
-            
-            {/* {loading && <Text color="yellow">Loading pages...</Text>} */}
-            
-            {error && <Text color="red">Error: {error}</Text>}
-
-
-            {!loading && !error && (
-                <Box flexDirection="column" marginTop={1}>
-                    <Text>
-                        {content}
-                    </Text>
-                </Box>
-            )}
-            {/* {content} */}
+        <Box flexDirection="row" height={rows}>
+            <Box width={36} borderStyle="single" borderColor="gray" flexShrink={0}>
+                <Sidebar tree={tree} onOpen={setOpenNode} />
+            </Box>
+            <Box flexGrow={1} borderStyle="single" borderColor="gray">
+                {openNode ? (
+                    <PageView node={openNode} />
+                ) : (
+                    <Box padding={1}>
+                        <Text dimColor>↑↓ move ||  → expand ||  'Enter' open</Text>
+                    </Box>
+                )}
+            </Box>
         </Box>
-    );
-}
 
-render(<App />);
+    )
+
+}

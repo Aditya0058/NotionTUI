@@ -1,30 +1,16 @@
-#!/usr/bin/env -S npx tsx
-import React from 'react';
-import { render } from 'ink';
-import meow from 'meow';
-import HomePage from './HomePage';
+#!/usr/bin/env node
 
-const cli = meow(`
-  Usage
-    $ notiontui
-`, {
-  importMeta: import.meta,
-});
+import { render } from "ink";
+import React from "react";
+import { App } from "./app.js";
 
-const command = cli.input[0];
-if (command && command !== 'notiontui') {
-  cli.showHelp();
-  process.exit(1);
-}
-
-const { waitUntilExit } = render(<HomePage />, {
+const { waitUntilExit } = render(<App />, {
   alternateScreen: true,
   incrementalRendering: true,
   maxFps: 30,
 });
 
-// ✅ Catch render errors so the process never hangs silently
-waitUntilExit().catch(error => {
-  console.error('Ink render error:', error);
-  process.exit(1);
+waitUntilExit().catch((error) => {
+  console.error("Ink render error:", error);
+  process.exitCode = 1;
 });

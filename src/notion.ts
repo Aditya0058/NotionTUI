@@ -411,11 +411,10 @@ export async function fetchWorkspaceTree(notion: Client): Promise<PageNode[]> {
     }
 
     cursor = response.has_more ? response.next_cursor ?? undefined : undefined;
-    await sleep(350); // respect ~3 req/sec
+    await sleep(350); 
   } while (cursor);
 
-  // 2. Recursive block walk to discover nested pages (columns, toggles…)
-  //    Run with bounded concurrency to stay inside rate limits.
+  // 2. Recursive block walk to discover nested pages 
   const pageMap = new Map(pages.map((p) => [p.id, p]));
 
   await runWithConcurrency(pages, 3, async (page) => {
@@ -448,7 +447,7 @@ async function getChildPages(
   blockId: string,
   seen: Set<string>
 ): Promise<PageNode[]> {
-  if (seen.has(blockId)) return [];      // cycle guard
+  if (seen.has(blockId)) return [];      
   seen.add(blockId);
 
   const result: PageNode[] = [];
@@ -493,7 +492,6 @@ function extractTitle(page: any): string {
   return page.id;
 }
 
-// Simple concurrency limiter (use `p-limit` if you prefer a dependency)
 async function runWithConcurrency<T>(
   items: T[],
   limit: number,
@@ -510,4 +508,4 @@ async function runWithConcurrency<T>(
   await Promise.all(runners);
 }
 
-// console.log(await fetchWorkspaceTree(notion));
+console.log(await fetchWorkspaceTree(notion));

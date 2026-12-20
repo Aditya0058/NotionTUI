@@ -1,3 +1,6 @@
 # Secrets
 .env
 .env.*
+
+# Build output
+dist/

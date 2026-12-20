@@ -1,5 +1,5 @@
 8:15 - 9:00 --> understand and write listChildPages Function
-9:00 - 10:40 --> meow
+9:00 - 10:40 --> me
 
 
 17:02 = 4:53
@@ -12,3 +12,15 @@
 4) retrieveBlock
 5) retrieveBlockChildren
 6) listBlockChildPages
+
+
+current struction 
+src/
+  config.ts
+  notion/
+    client.ts
+    types.ts
+    pageMarkdown.ts
+  index.ts
+tests/
+  notion/

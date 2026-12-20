@@ -1,15 +1,19 @@
 {
   "name": "notion-tui",
   "bin": {
-    "notiontui": "src/cli.tsx"
+    "notiontui": "dist/src/cli.js"
   },
   "version": "1.0.0",
   "description": "A Notion page creator TUI",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "cli": "tsx src/cli.ts",
-    "start": "tsx src/app.tsx"
+    "dev": "tsx src/cli.tsx",
+    "start": "tsx src/cli.tsx",
+    "cli": "tsx src/cli.tsx",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "homepage": "https://github.com/Aditya0058/NotionTUI#readme",
@@ -24,10 +28,19 @@
     "@notionhq/client": "^5.35.0",
     "dotenv": "^18.0.10",
     "ink": "^8.0.0",
+    "markdown-it": "^15.1.1",
+    "marked": "^18.4.2",
+    "marked-terminal": "^8.0.2",
     "meow": "^14.1.0",
-    "react": "^19.3.1"
+    "node-html-markdown": "^2.0.0",
+    "react": "^19.3.1",
+    "string-width": "^9.0.0",
+    "strip-ansi": "^8.0.0",
+    "wrap-ansi": "^11.0.0"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/marked-terminal": "^6.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "tsx": "^4.23.16",

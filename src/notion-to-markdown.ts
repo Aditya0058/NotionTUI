@@ -102,7 +102,6 @@ function htmlBlockStart(line: string): string | null {
   const m = /^<([a-z][a-z0-9]*)[\s>/]/i.exec(line.trimStart());
   if (!m) return null;
   const name = m[1].toLowerCase();
-  // p is void when self-closing: <p />
   if (name === "p" && !/^<p[\s>]/i.test(line.trimStart())) return null;
   return HTML_BLOCK_TAGS.has(name) ? name : null;
 }
@@ -153,7 +152,7 @@ export function convertHtmlBlocks(md: string): string {
       if (tag) {
         buffer.push(line);
         depth = depthDelta(line);
-        if (depth <= 0) flush(); // single-line block: <h2>x</h2>
+        if (depth <= 0) flush();
       } else {
         out.push(inlineHtmlToMd(line));
       }
@@ -170,7 +169,6 @@ export function convertHtmlBlocks(md: string): string {
 export function toGfm(input: string): string {
   let md = convertNotionTags(input);
   md = convertHtmlBlocks(md);
-  // collapse excessive blank lines (Notion <p /> leaves spares)
   md = md.replace(/\n{3,}/g, "\n\n").trim();
   return md;
 }

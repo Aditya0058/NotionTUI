@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
 import type { ParentNode, PageNode } from "./notion2.js";
+import { translateKey } from "./keymap.js";
 
 interface FlatNode {
   node: PageNode;
@@ -12,9 +13,11 @@ interface FlatNode {
 interface Props {
   tree: ParentNode;
   onOpen: (id: string) => void;
+  onOpenDatabase: (id: string, title: string) => void;
+  isActive?: boolean;
 }
 
-export function Sidebar({ tree, onOpen }: Props) {
+export function Sidebar({ tree, onOpen, onOpenDatabase, isActive = true }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [cursor, setCursor] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
@@ -47,7 +50,10 @@ export function Sidebar({ tree, onOpen }: Props) {
     }
   }, [cursor, visibleHeight, scrollOffset]);
 
-  useInput((_input, key) => {
+  useInput((input, key) => {
+    const translated = translateKey(input, key, "tree");
+    if (translated.ignored) return;
+    key = translated.key;
     const current = flat[cursor];
     if (!current) return;
 
@@ -76,20 +82,13 @@ export function Sidebar({ tree, onOpen }: Props) {
     }
 
     if (key.return) {
-        if (current.node.objectType === "database") {
-            if (current.hasChildren) {
-            setExpanded((prev) => {
-                const next = new Set(prev);
-                if (next.has(current.node.id)) next.delete(current.node.id);
-                else next.add(current.node.id);
-                return next;
-            });
-            }
-        } else {
-            onOpen(current.node.id);
-        }
-        }
-  });
+      if (current.node.objectType === "database") {
+        onOpenDatabase(current.node.id, current.node.title);
+      } else {
+        onOpen(current.node.id);
+      }
+    }
+  }, { isActive });
 
   const visible = flat.slice(scrollOffset, scrollOffset + visibleHeight);
   const hiddenAbove = scrollOffset;
@@ -111,7 +110,7 @@ export function Sidebar({ tree, onOpen }: Props) {
         const absIdx = scrollOffset + i;
         const active = absIdx === cursor;
         const arrow = f.hasChildren ? (f.isExpanded ? "▾ " : "▸ ") : "  ";
-        const icon = f.node.objectType === "database" ? "# " : "- ";
+        const icon = f.node.icon ? `${f.node.icon} ` : f.node.objectType === "database" ? "# " : "- ";
         return (
             <Box key={f.node.id} paddingLeft={1 + f.depth * 2}>
             <Text

@@ -2,8 +2,10 @@ import {
   Client,
   isFullBlock,
   isFullPage,
+  isFullDatabase,
   iteratePaginatedAPI,
   type PageObjectResponse,
+  type DatabaseObjectResponse,
   type BlockObjectResponse,
 } from "@notionhq/client";
 import dotenv from "dotenv";
@@ -16,11 +18,13 @@ const notion = new Client({
 });
 
 
+export type ObjectType = "page" | "database";
+
 export interface PageNode {
   title: string;
   id: string;
-  parentId: string;
-  kind: "page" | "database";
+  parentId: string | null;
+  objectType: ObjectType;
   pageNode?: PageNode[];
 }
 
@@ -51,62 +55,6 @@ async function getWorkspaceTitle(): Promise<string> {
 }
 
 
-async function getTopLevelPages(): Promise<PageObjectResponse[]> {
-  const topLevelPages: PageObjectResponse[] = [];
-  let cursor: string | undefined;
-
-  do {
-    const response = await notion.search({
-      filter: { property: "object", value: "page" },
-      start_cursor: cursor,
-      page_size: 100,
-    });
-
-    for (const result of response.results) {
-      if (isFullPage(result) && result.parent.type === "workspace") {
-        topLevelPages.push(result);
-      }
-    }
-
-    cursor = response.next_cursor ?? undefined;
-  } while (cursor);
-
-  return topLevelPages;
-}
-
-async function getTopLevelDatabases(): Promise<PageNode[]> {
-  const databaseIds = new Set<string>();
-  let cursor: string | undefined;
-
-  do {
-    const response = await notion.search({
-      filter: { property: "object", value: "data_source" },
-      start_cursor: cursor,
-      page_size: 100,
-    });
-
-    for (const result of response.results) {
-      if ("database_parent" in result && "database_id" in result.database_parent) {
-        databaseIds.add(result.database_parent.database_id);
-      }
-    }
-
-    cursor = response.next_cursor ?? undefined;
-  } while (cursor);
-
-  const databases = await Promise.all(
-    [...databaseIds].map((id) => notion.databases.retrieve({ database_id: id })),
-  );
-  return databases.flatMap((database) => {
-    if (!("title" in database) || database.parent.type !== "workspace") return [];
-    return [{
-      id: database.id,
-      title: database.title.map((part) => part.plain_text).join("") || "Untitled database",
-      parentId: "workspace",
-      kind: "database" as const,
-    }];
-  });
-}
 
 function getPageTitle(page: PageObjectResponse): string {
   for (const prop of Object.values(page.properties)) {
@@ -117,84 +65,113 @@ function getPageTitle(page: PageObjectResponse): string {
   return "Untitled";
 }
 
-
-/**
- * Fetches all direct child pages under `parentId`.
- * Each returned PageNode has its own nested `pageNode` recursively
- * when that child page contains more child pages.
- */
-async function getChildPages(parentId: string): Promise<PageNode[]> {
-  return getChildPagesSeen(parentId, new Set([parentId]));
+function getDatabaseTitle(db: DatabaseObjectResponse): string {
+  return db.title.map((t) => t.plain_text).join("") || "Untitled";
 }
 
-async function getChildPagesSeen(parentId: string, seen: Set<string>): Promise<PageNode[]> {
-  const childPages: PageNode[] = [];
 
-  for await (const block of iteratePaginatedAPI(notion.blocks.children.list, {
-    block_id: parentId,
-    page_size: 100,
-  })) {
-    if (!isFullBlock(block)) continue;
+function getParentId(item: { parent: any }): string | null {
+  const p = item.parent;
+  if (!p) return null;
+  if (p.type === "workspace") return null;
+  if (p.type === "page_id") return p.page_id ?? null;
+  if (p.type === "database_id") return p.database_id ?? null;
+  if (p.type === "data_source_id") return p.data_source_id ?? null; // ← add this
+  if (p.type === "block_id") return p.block_id ?? null;
+  return null;
+}
 
-    if (block.type === "child_page") {
-      const node: PageNode = {
-        id: block.id,
-        title: block.child_page.title,
-        parentId,
-        kind: "page",
-      };
+function getParentType(item: { parent: any }): string | null {
+  return item.parent?.type ?? null;
+}
 
-      if (block.has_children && !seen.has(block.id)) {
-        const nextSeen = new Set(seen);
-        nextSeen.add(block.id);
-        node.pageNode = await getChildPagesSeen(block.id, nextSeen);
-      }
 
-      childPages.push(node);
-    } else if (block.type === "child_database") {
-      childPages.push({
-        id: block.id,
-        title: block.child_database.title || "Untitled database",
-        parentId,
-        kind: "database",
-      });
+
+async function searchAll(): Promise<(PageObjectResponse | DatabaseObjectResponse)[]> {
+  const out: (PageObjectResponse | DatabaseObjectResponse)[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await notion.search({
+      page_size: 100,
+      start_cursor: cursor,
+    });
+    for (const r of res.results) {
+      if (isFullPage(r) || isFullDatabase(r)) out.push(r);
     }
-  }
-
-  return childPages;
+    cursor = res.next_cursor ?? undefined;
+  } while (cursor);
+  return out;
 }
+
+
 
 
 export async function buildWorkspaceTree(): Promise<ParentNode> {
-  const [workspaceTitle, topLevelPages, topLevelDatabases] = await Promise.all([
+  const [workspaceTitle, results] = await Promise.all([
     getWorkspaceTitle(),
-    getTopLevelPages(),
-    getTopLevelDatabases(),
+    searchAll(),
   ]);
 
-  const pageNode: PageNode[] = await Promise.all(
-    topLevelPages.map(async (page) => {
-      const node: PageNode = {
-        id: page.id,
-        title: getPageTitle(page),
-        parentId: "workspace",
-        kind: "page",
-      };
+  const nodes = new Map<string, PageNode>();
+  const parentOf = new Map<string, string | null>();
+  const parentTypeOf = new Map<string, string | null>();
+  const dsToDb = new Map<string, string>(); // data_source.id -> database.id
 
-      const children = await getChildPages(page.id);
-      if (children.length > 0) {
-        node.pageNode = children;
+  for (const item of results) {
+    const isDb = isFullDatabase(item);
+    const node: PageNode = {
+      id: item.id,
+      title: isDb ? getDatabaseTitle(item) : getPageTitle(item as PageObjectResponse),
+      parentId: getParentId(item),
+      objectType: isDb ? "database" : "page",
+    };
+    nodes.set(node.id, node);
+    parentOf.set(node.id, node.parentId);
+    parentTypeOf.set(node.id, getParentType(item));
+
+    if (isDb) {
+      const dss = (item as any).data_sources as Array<{ id?: string }> | undefined;
+      for (const ds of dss ?? []) {
+        if (ds?.id) dsToDb.set(ds.id, item.id);
       }
+    }
+  }
 
-      return node;
+  // If a database search result didn't include data_sources, fetch them.
+  const dbsMissingDs = [...nodes.values()].filter(
+    (n) => n.objectType === "database" && ![...dsToDb.values()].includes(n.id)
+  );
+  await Promise.all(
+    dbsMissingDs.map(async (n) => {
+      try {
+        const dss = await getDatabaseDataSources(n.id);
+        for (const ds of dss) dsToDb.set(ds.id, n.id);
+      } catch {
+        // database may be inaccessible — ignore
+      }
     })
   );
 
-  return { workspaceTitle, pageNode: [...pageNode, ...topLevelDatabases] };
+  const roots: PageNode[] = [];
+  for (const node of nodes.values()) {
+    const rawPid = parentOf.get(node.id);
+    const pid = rawPid ? (dsToDb.get(rawPid) ?? rawPid) : null;
+    const parent = pid ? nodes.get(pid) : undefined;
+
+    if (parent && parent.id !== node.id) {
+      (parent.pageNode ??= []).push(node);   // ← rows become children of database
+    } else {
+      const ptype = parentTypeOf.get(node.id);
+      // Optional: hide orphan rows whose database isn't accessible
+      if (ptype === "database_id" || ptype === "data_source_id") continue;
+      roots.push(node);
+    }
+  }
+
+  return { workspaceTitle, pageNode: roots };
 }
-
-
 // console.log((await buildWorkspaceTree()).pageNode[0].pageNode);
+// console.log((await buildWorkspaceTree()));
 
 
 export async function getPageBlocks(pageId: string): Promise<BlockObjectResponse[]> {

@@ -3,14 +3,13 @@ import React, { useState, useEffect } from 'react';
 import { buildWorkspaceTree, type ParentNode } from "./notion2.js";
 import { Sidebar } from "./sidebar.js";
 import { PageView } from "./page-view.js";
-import type { PageNode } from "./notion2.js";
 
 export function App() {
     const { exit } = useApp();
     const { rows } = useWindowSize();
 
     const [tree, setTree] = useState<ParentNode | null>(null);
-    const [openNode, setOpenNode] = useState<PageNode | null>(null);
+    const [openPageId, setOpenPageId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     useInput((input) => {
@@ -45,11 +44,11 @@ export function App() {
     return (
         <Box flexDirection="row" height={rows}>
             <Box width={36} borderStyle="single" borderColor="gray" flexShrink={0}>
-                <Sidebar tree={tree} onOpen={setOpenNode} />
+                <Sidebar tree={tree} onOpen={setOpenPageId} />
             </Box>
             <Box flexGrow={1} borderStyle="single" borderColor="gray">
-                {openNode ? (
-                    <PageView node={openNode} />
+                {openPageId ? (
+                    <PageView pageId={openPageId} />
                 ) : (
                     <Box padding={1}>
                         <Text dimColor>↑↓ move ||  → expand ||  'Enter' open</Text>

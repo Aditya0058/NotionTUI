@@ -11,7 +11,7 @@ interface FlatNode {
 
 interface Props {
   tree: ParentNode;
-  onOpen: (node: PageNode) => void;
+  onOpen: (id: string) => void;
 }
 
 export function Sidebar({ tree, onOpen }: Props) {
@@ -22,7 +22,6 @@ export function Sidebar({ tree, onOpen }: Props) {
   const { rows } = useWindowSize();
   const visibleHeight = Math.max(1, rows - 4);
 
-  // flatten only visible nodes (respects expand state)
   const flat: FlatNode[] = useMemo(() => {
     const out: FlatNode[] = [];
     const walk = (nodes: PageNode[], depth: number) => {
@@ -37,12 +36,10 @@ export function Sidebar({ tree, onOpen }: Props) {
     return out;
   }, [tree, expanded]);
 
-  // keep cursor in range when tree shrinks
   useEffect(() => {
     if (cursor >= flat.length) setCursor(Math.max(0, flat.length - 1));
   }, [flat.length, cursor]);
 
-  // auto-scroll window to follow cursor
   useEffect(() => {
     if (cursor < scrollOffset) setScrollOffset(cursor);
     else if (cursor >= scrollOffset + visibleHeight) {
@@ -69,7 +66,6 @@ export function Sidebar({ tree, onOpen }: Props) {
           return next;
         });
       } else {
-        // jump to parent (closest node with smaller depth)
         for (let i = cursor - 1; i >= 0; i--) {
           if (flat[i].depth < current.depth) {
             setCursor(i);
@@ -79,12 +75,25 @@ export function Sidebar({ tree, onOpen }: Props) {
       }
     }
 
-    if (key.return) onOpen(current.node);
+    if (key.return) {
+        if (current.node.objectType === "database") {
+            if (current.hasChildren) {
+            setExpanded((prev) => {
+                const next = new Set(prev);
+                if (next.has(current.node.id)) next.delete(current.node.id);
+                else next.add(current.node.id);
+                return next;
+            });
+            }
+        } else {
+            onOpen(current.node.id);
+        }
+        }
   });
 
   const visible = flat.slice(scrollOffset, scrollOffset + visibleHeight);
   const hiddenAbove = scrollOffset;
-  const hiddenBelow = flat.length - scrollOffset - visibleHeight;
+  const hiddenBelow = Math.max(0, flat.length - scrollOffset - visibleHeight);
 
   return (
     <Box flexDirection="column">
@@ -101,16 +110,19 @@ export function Sidebar({ tree, onOpen }: Props) {
       {visible.map((f, i) => {
         const absIdx = scrollOffset + i;
         const active = absIdx === cursor;
+        const arrow = f.hasChildren ? (f.isExpanded ? "▾ " : "▸ ") : "  ";
+        const icon = f.node.objectType === "database" ? "# " : "- ";
         return (
-          <Box key={f.node.id} paddingLeft={1 + f.depth * 2}>
+            <Box key={f.node.id} paddingLeft={1 + f.depth * 2}>
             <Text
-              color={active ? "black" : undefined}
-              backgroundColor={active ? "cyan" : undefined}
+                color={active ? "black" : undefined}
+                backgroundColor={active ? "cyan" : undefined}
             >
-              {f.node.kind === "database" ? "▤ " : f.hasChildren ? (f.isExpanded ? "▾ " : "▸ ") : "  "}
-              {f.node.title}
+                {arrow}
+                {icon}
+                {f.node.title}
             </Text>
-          </Box>
+            </Box>
         );
       })}
 

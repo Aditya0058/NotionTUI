@@ -69,6 +69,13 @@ Or run it without a global install:
 npx --yes notion-tui
 ```
 
+Or simply
+
+```sh
+npm i notion-tui
+```
+
+
 #Connect your notion workspace
 (put your notion workspace key after that --token)
 ```sh
@@ -154,3 +161,12 @@ npm run typecheck
 npm run build
 ```
 
+
+
+# Screenshots
+![alt text](image-1.png)
+
+![alt text](image-2.png)
+
+edit with your own editor 
+![alt text](image-3.png)

@@ -89,6 +89,8 @@ run following command to open interactive workspace
 notiontui
 ```
 
+###  To quit the program just press 'q';
+
 
 # How to get your workspace api key (TOKEN)
 

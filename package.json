@@ -1,21 +1,49 @@
 {
   "name": "notion-tui",
+  "license": "MIT",
   "bin": {
+    "notion-tui": "dist/src/cli.js",
     "notiontui": "dist/src/cli.js"
   },
   "version": "1.0.0",
-  "description": "A Notion page creator TUI",
+  "description": "A keyboard-driven terminal client for browsing and editing Notion",
   "type": "module",
-  "main": "index.js",
+  "files": [
+    "dist/src/app.js",
+    "dist/src/cache.js",
+    "dist/src/cli.js",
+    "dist/src/command-palette.js",
+    "dist/src/components/notion-markdown.js",
+    "dist/src/database-format.js",
+    "dist/src/database-view.js",
+    "dist/src/keymap.js",
+    "dist/src/markdown-theme.js",
+    "dist/src/notion-to-markdown.js",
+    "dist/src/notion2.js",
+    "dist/src/page-view.js",
+    "dist/src/search-view.js",
+    "dist/src/sidebar.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "notion",
+    "terminal",
+    "tui",
+    "cli",
+    "ink"
+  ],
   "scripts": {
     "dev": "tsx src/cli.tsx",
     "start": "tsx src/cli.tsx",
     "cli": "tsx src/cli.tsx",
     "test": "node --import tsx --test tests/*.test.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
   },
-  "keywords": [],
   "homepage": "https://github.com/Aditya0058/NotionTUI#readme",
   "bugs": {
     "url": "https://github.com/Aditya0058/NotionTUI/issues"
@@ -23,6 +51,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Aditya0058/NotionTUI.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@notionhq/client": "^5.35.0",

@@ -57,8 +57,8 @@ export function Sidebar({ tree, onOpen, onOpenDatabase, isActive = true }: Props
     const current = flat[cursor];
     if (!current) return;
 
-    if (key.upArrow) setCursor((c) => Math.max(0, c - 1));
-    if (key.downArrow) setCursor((c) => Math.min(flat.length - 1, c + 1));
+    if (key.upArrow || input === "k") setCursor((c) => Math.max(0, c - 1));
+    if (key.downArrow || input === "j") setCursor((c) => Math.min(flat.length - 1, c + 1));
 
     if (key.rightArrow && current.hasChildren && !current.isExpanded) {
       setExpanded((prev) => new Set(prev).add(current.node.id));

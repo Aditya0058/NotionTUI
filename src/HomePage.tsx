@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput, useApp, useWindowSize } from 'ink';
-
+import { buildWorkspaceTree } from './notion2';
 
 
 interface MenuItem {

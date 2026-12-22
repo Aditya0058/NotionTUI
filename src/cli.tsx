@@ -2,9 +2,10 @@
 
 import { render } from "ink";
 import React from "react";
-import { readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import "dotenv/config";
 
 interface CliConfig {
@@ -18,6 +19,9 @@ interface CliConfig {
 }
 
 const args = process.argv.slice(2);
+const environmentTokenConfigured = Boolean(
+  process.env.NOTION_TUI_NOTION_TOKEN || process.env.NOTION_API_KEY,
+);
 
 try {
   await initializeConfig(args);
@@ -27,6 +31,8 @@ try {
     await addCommand(args.slice(commandIndex + 1));
   } else if (command === "export") {
     await exportCommand(args.slice(commandIndex + 1));
+  } else if (command === "auth") {
+    await authCommand(args.slice(commandIndex + 1), args);
   } else if (command === "--help" || command === "-h") {
     printHelp();
   } else if (command === "--version" || command === "-V") {
@@ -117,6 +123,119 @@ async function initializeConfig(argv: string[]): Promise<void> {
       : config.readonly ?? false);
   process.env.NOTION_TUI_READONLY = String(readonly);
   process.env.NOTION_TUI_KEYS ??= JSON.stringify(config.keys ?? {});
+}
+
+async function authCommand(argv: string[], globalArgs: string[]): Promise<void> {
+  const action = argv.find((argument) => !argument.startsWith("-")) ?? "set";
+  const configPath = option(globalArgs, "--config")
+    ? resolve(option(globalArgs, "--config")!)
+    : join(homedir(), ".config", "notion-tui", "config.yaml");
+  if (action === "--help" || argv.includes("--help") || argv.includes("-h")) {
+    printAuthHelp();
+    return;
+  }
+  if (action === "status") {
+    if (environmentTokenConfigured) {
+      console.log("Notion credentials are available from the environment.");
+    } else if (parseConfig(await readConfigIfPresent(configPath)).token) {
+      console.log("A Notion token is saved in the user config file.");
+    } else {
+      console.log("No Notion token is configured. Run `notiontui auth set`.");
+    }
+    return;
+  }
+  if (action === "remove") {
+    const config = await readConfigIfPresent(configPath);
+    const updated = config.replace(/^notion_token\s*:.*(?:\r?\n|$)/gm, "");
+    if (updated === config) {
+      console.log("No saved Notion token was found.");
+      return;
+    }
+    await writePrivateConfig(configPath, updated);
+    console.log("Saved Notion token removed.");
+    return;
+  }
+  if (action !== "set") {
+    throw new Error(`Unknown auth action "${action}". Use set, status, or remove.`);
+  }
+
+  const token = (argv.includes("--stdin")
+    ? await readStdin(4096)
+    : await promptForToken("Enter your Notion integration token (input hidden): ")).trim();
+  if (!token) throw new Error("The token is empty; no config was changed.");
+  if (/[\r\n]/.test(token)) throw new Error("The token must be a single line; no config was changed.");
+  const currentConfig = await readConfigIfPresent(configPath);
+  const withoutToken = currentConfig.replace(/^notion_token\s*:.*(?:\r?\n|$)/gm, "");
+  const updated = `notion_token: ${JSON.stringify(token)}\n${withoutToken}`;
+  await writePrivateConfig(configPath, updated);
+  console.log(`Notion token saved to ${configPath} with owner-only permissions.`);
+  if (environmentTokenConfigured) {
+    console.log("Environment credentials take precedence; unset them to use the saved token.");
+  }
+}
+
+async function readConfigIfPresent(path: string): Promise<string> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (cause) {
+    if (isMissingFile(cause)) return "";
+    throw cause;
+  }
+}
+
+async function writePrivateConfig(path: string, content: string): Promise<void> {
+  const directory = dirname(path);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const temporaryPath = join(directory, `.config-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`);
+  try {
+    await writeFile(temporaryPath, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await rename(temporaryPath, path);
+    await chmod(path, 0o600);
+  } catch (cause) {
+    await unlink(temporaryPath).catch(() => undefined);
+    throw cause;
+  }
+}
+
+function promptForToken(prompt: string): Promise<string> {
+  if (!process.stdin.isTTY || !process.stdin.setRawMode) {
+    throw new Error("Use an interactive terminal or pipe a token to `notiontui auth set --stdin`.");
+  }
+  process.stderr.write(prompt);
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  const decoder = new StringDecoder("utf8");
+  let token = "";
+  return new Promise((resolvePrompt, rejectPrompt) => {
+    const cleanup = () => {
+      process.stdin.removeListener("data", onData);
+      process.stdin.setRawMode(false);
+      process.stdin.pause();
+      process.stderr.write("\n");
+    };
+    const onData = (chunk: Buffer | string) => {
+      for (const character of decoder.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))) {
+        if (character === "\r" || character === "\n") {
+          cleanup();
+          resolvePrompt(token);
+          return;
+        }
+        if (character === "\u0003") {
+          cleanup();
+          rejectPrompt(new Error("Token entry cancelled."));
+          return;
+        }
+        if (character === "\u007f" || character === "\b") {
+          token = Array.from(token).slice(0, -1).join("");
+        } else if (character === "\u0015") {
+          token = "";
+        } else if (character >= " ") {
+          token += character;
+        }
+      }
+    };
+    process.stdin.on("data", onData);
+  });
 }
 
 function parseConfig(text: string): CliConfig {
@@ -212,7 +331,7 @@ function findCommandIndex(argv: string[]): number {
       if (valueOptions.has(argument)) index++;
       continue;
     }
-    return argument === "add" || argument === "export" ? index : -1;
+    return argument === "add" || argument === "export" || argument === "auth" ? index : -1;
   }
   return -1;
 }
@@ -315,14 +434,29 @@ function printHelp(): void {
 
 Usage:
   notiontui [--token TOKEN] [--database-id ID] [--readonly] [--theme THEME]
+  notiontui auth [set|status|remove]
   notiontui add [text] [--db ID | --page ID]
   notiontui export <page-id> [--output FILE]
 
 Commands:
+  auth      Save, inspect, or remove your Notion token
   add       Create a database row or page from Markdown
   export    Print a page as Markdown
 
 Configuration: NOTION_TUI_NOTION_TOKEN or ~/.config/notion-tui/config.yaml
 Themes: auto, dark, light, dracula, tokyo-night, pink, ascii, notty
 The config file also supports cache_dir and customizable keys.`);
+}
+
+function printAuthHelp(): void {
+  console.log(`Manage your saved Notion token
+
+Usage:
+  notiontui auth [set]
+  notiontui auth set --stdin
+  notiontui auth status
+  notiontui auth remove
+
+With no action, auth prompts for a token without echoing it.
+The token is stored in ~/.config/notion-tui/config.yaml with mode 0600.`);
 }

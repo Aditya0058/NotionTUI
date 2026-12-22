@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Box, Text, useInput, useStdin, useWindowSize } from "ink";
+import { Box, Text, useApp, useInput, useWindowSize } from "ink";
 import type { BlockObjectResponse, PageObjectResponse } from "@notionhq/client";
 import { closeSync, mkdtempSync, openSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,7 +105,7 @@ export function PageView({
   const [propertyOptionIndex, setPropertyOptionIndex] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
   const { rows: terminalRows } = useWindowSize();
-  const { setRawMode } = useStdin();
+  const { suspendTerminal } = useApp();
   const viewportHeight = Math.max(1, terminalRows - 12);
 
   const load = useCallback(async () => {
@@ -474,7 +474,7 @@ export function PageView({
     if (!data) return;
     setBusy(true);
     try {
-      const edited = runExternalEditor(data.markdown, setRawMode);
+      const edited = await runExternalEditor(data.markdown, suspendTerminal);
       if (edited === data.markdown) {
         setNotice("No changes made");
       } else {
@@ -497,7 +497,7 @@ export function PageView({
     setBusy(true);
     try {
       const template = "# \n\n";
-      const markdown = runExternalEditor(template, setRawMode);
+      const markdown = await runExternalEditor(template, suspendTerminal);
       if (markdown === template || !markdown.trim()) {
         setNotice("Page creation cancelled");
       } else {
@@ -666,7 +666,10 @@ function lineAt(text: string, offset: number): number {
   return text.slice(0, offset).split("\n").length - 1;
 }
 
-function runExternalEditor(markdown: string, setRawMode: (enabled: boolean) => void): string {
+async function runExternalEditor(
+  markdown: string,
+  suspendTerminal: (callback: () => void | Promise<void>) => Promise<void>,
+): Promise<string> {
   const directory = mkdtempSync(join(tmpdir(), "notion-tui-"));
   const file = join(directory, "page.md");
   writeFileSync(file, markdown, { mode: 0o600 });
@@ -674,17 +677,15 @@ function runExternalEditor(markdown: string, setRawMode: (enabled: boolean) => v
     const editor = process.env.VISUAL || process.env.EDITOR || "vi";
     const [command, ...arguments_] = editor.trim().split(/\s+/);
     if (!command) throw new Error("VISUAL and EDITOR are empty");
-    process.stdout.write("\u001b[?1049l");
-    setRawMode(false);
-    const result = spawnSync(command, [...arguments_, file], { stdio: "inherit" });
-    if (result.error) throw result.error;
-    if (result.status !== 0) {
-      throw new Error(`Editor exited with status ${result.status ?? "unknown"}`);
-    }
+    await suspendTerminal(() => {
+      const result = spawnSync(command, [...arguments_, file], { stdio: "inherit" });
+      if (result.error) throw result.error;
+      if (result.status !== 0) {
+        throw new Error(`Editor exited with status ${result.status ?? "unknown"}`);
+      }
+    });
     return readFileSync(file, "utf8");
   } finally {
-    setRawMode(true);
-    process.stdout.write("\u001b[?1049h");
     unlinkSync(file);
     rmdirSync(directory);
   }

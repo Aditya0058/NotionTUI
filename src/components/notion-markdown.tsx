@@ -18,7 +18,7 @@ export function NotionMarkdown({
   viewportHeight?: number;
 }) {
   const { columns, rows } = useWindowSize();
-  const cols = Math.max(20, columns - 4); // leave room for padding/borders
+  const cols = Math.max(20, columns - 4);
 
   const rendered = useMemo(() => {
     const gfm = toGfm(markdown);
@@ -34,12 +34,10 @@ export function NotionMarkdown({
     try {
       return (parser.parse(gfm) as string).trimEnd();
     } catch {
-      return gfm; // fall back to raw GFM if parsing fails
+      return gfm;
     }
   }, [markdown, cols]);
 
-  // Pre-wrap every line at `cols` so Ink never has to re-wrap.
-  // List items get a hanging indent so continuation lines align.
   const prewrapped = useMemo(() => {
     return rendered
       .split("\n")

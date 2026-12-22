@@ -49,7 +49,7 @@ export function formatPropertyValue(property: PageProperty): string {
       return "";
     case "people":
       return property.people
-        .map((person) => person.name ?? "")
+        .map((person) => ("name" in person ? person.name ?? "" : ""))
         .filter(Boolean)
         .join(", ");
     case "relation":

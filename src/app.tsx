@@ -249,7 +249,7 @@ export function App() {
               tree={tree}
               onOpen={openPage}
               onOpenDatabase={openDatabase}
-              isActive={sidebarFocus && route.screen === "workspace"}
+              isActive={sidebarFocus && route.screen !== "search" && route.screen !== "palette" && route.screen !== "help"}
             />
           </Box>
         )}
@@ -258,6 +258,7 @@ export function App() {
             <PageView
               key={route.pageId}
               pageId={route.pageId}
+              isActive={!sidebarFocus}
               readOnly={readonly}
               onBack={goBack}
               onCaptureChange={setScreenCapturesInput}
@@ -272,7 +273,7 @@ export function App() {
               key={route.databaseId}
               title={route.title}
               databaseId={route.databaseId}
-              isActive
+              isActive={!sidebarFocus}
               readOnly={readonly}
               onCaptureChange={setScreenCapturesInput}
               onOpenPage={openPage}
@@ -297,13 +298,17 @@ export function App() {
             />
           )}
           {route.screen === "workspace" && (
-            <Box flexDirection="column" padding={2}>
-              <Text bold color="cyan">{tree.workspaceTitle}</Text>
-              <Text>Notion TUI</Text>
-              <Text dimColor>Ctrl+P search · ? help · Tab focus sidebar · Ctrl+B sidebar · q quit</Text>
-              <Text dimColor>Open a page or database from the workspace tree.</Text>
-              {offline && <Text color="yellow">Offline · showing the saved workspace tree</Text>}
-              {cacheWarning && <Text color="yellow">{cacheWarning}</Text>}
+            <Box flexDirection="column" flexGrow={1} alignItems="center" justifyContent="center" padding={2}>
+              <Text bold color="magenta">{NOTION_LOGO}</Text>
+              <Text bold color="cyan">Welcome to Notion TUI</Text>
+              <Text dimColor>{tree.workspaceTitle}</Text>
+              <Box flexDirection="column" marginTop={1} alignItems="center">
+                <Text dimColor>Ctrl+P Search Workspace</Text>
+                <Text dimColor>Tab focus sidebar · Ctrl+B toggle sidebar</Text>
+                <Text dimColor>Open a page or database from the workspace tree</Text>
+                {offline && <Text color="yellow">Offline · showing the saved workspace tree</Text>}
+                {cacheWarning && <Text color="yellow">{cacheWarning}</Text>}
+              </Box>
             </Box>
           )}
           {route.screen === "help" && <HelpScreen readonly={readonly} />}
@@ -340,6 +345,21 @@ function HelpScreen({ readonly }: { readonly: boolean }) {
 function parseBoolean(value: string | undefined): boolean {
   return value === "1" || value?.toLowerCase() === "true" || value?.toLowerCase() === "yes";
 }
+
+const NOTION_LOGO = `⠀⠀⠐⢶⣶⣶⣶⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣄⡀⠀⠀⠀⠀
+⢰⣄⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠿⠿⠿⠿⠿⠿⠿⠗⠀⠀⠀
+⢸⣿⣷⣄⠀⠀⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⡀
+⢸⣿⣿⣿⡇⠀⢠⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠿⠿⠛⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣏⣀⠀⠀⠀⠀⠻⣿⣿⣷⣶⠀⠀⣾⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠙⣿⣿⣿⠀⠀⣿⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⠀⠀⣷⡀⠀⠀⠈⢿⣿⠀⠀⣿⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⠀⠀⣿⣿⣄⠀⠀⠀⢻⠀⠀⣿⣿⣿⡇
+⢸⣿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⠀⠀⣿⣿⣿⣆⠀⠀⠀⠀⠀⣿⣿⣿⡇
+⠈⢿⣿⣿⡇⠀⢸⣿⣿⣿⣿⣿⠀⠀⠿⢿⣿⣿⣧⡀⠀⠀⠀⣿⣿⣿⡇
+⠀⠀⠻⣿⡇⠀⢸⣿⣿⣿⣯⣤⣤⣤⣤⣾⣿⣿⣿⣿⣷⣦⣴⣶⣿⣿⡇
+⠀⠀⠀⠙⠇⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠿⠿⠿⠃
+⠀⠀⠀⠀⠀⠀⠈⠉⠉⠉⠉⠉⠉⠉⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀`;
 
 function includeConfiguredDatabases(tree: ParentNode): ParentNode {
   const serialized = process.env.NOTION_TUI_DATABASES;
